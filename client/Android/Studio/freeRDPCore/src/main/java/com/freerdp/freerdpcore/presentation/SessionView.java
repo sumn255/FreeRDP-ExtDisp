@@ -68,6 +68,10 @@ public class SessionView extends View
 	private int cursorHotX = 0;
 	private int cursorHotY = 0;
 
+	private Bitmap cursorBitmap = null;
+	private float cursorX = 0;
+	private float cursorY = 0;
+
 	// private static final String TAG = "FreeRDP.SessionView";
 	private DoubleGestureDetector doubleGestureDetector;
 	public SessionView(Context context)
@@ -272,6 +276,35 @@ public class SessionView extends View
 		{
 			surface.draw(canvas);
 		}
+
+		// Draw remote cursor if available, otherwise draw a fallback red circle
+		if (cursorBitmap != null) {
+			canvas.drawBitmap(cursorBitmap, cursorX - cursorHotX, cursorY - cursorHotY, null);
+		} else {
+			// Fallback: draw a basic mouse arrow
+			android.graphics.Paint paint = new android.graphics.Paint();
+			paint.setAntiAlias(true);
+			android.graphics.Path path = new android.graphics.Path();
+			path.moveTo(cursorX, cursorY);
+			path.lineTo(cursorX + 15, cursorY + 45);
+			path.lineTo(cursorX + 25, cursorY + 35);
+			path.lineTo(cursorX + 45, cursorY + 45);
+			path.lineTo(cursorX + 35, cursorY + 25);
+			path.lineTo(cursorX + 45, cursorY + 15);
+			path.close();
+			
+			// Fill white
+			paint.setColor(android.graphics.Color.WHITE);
+			paint.setStyle(android.graphics.Paint.Style.FILL);
+			canvas.drawPath(path, paint);
+			
+			// Stroke black
+			paint.setColor(android.graphics.Color.BLACK);
+			paint.setStyle(android.graphics.Paint.Style.STROKE);
+			paint.setStrokeWidth(2);
+			canvas.drawPath(path, paint);
+		}
+
 		canvas.restore();
 	}
 
@@ -400,7 +433,9 @@ public class SessionView extends View
 		if (pixels == null || width == 0 || height == 0)
 		{
 			cursorPixels = null;
+			cursorBitmap = null;
 			setPointerIcon(PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_NULL));
+			invalidate();
 			return;
 		}
 		cursorPixels = pixels;
@@ -409,6 +444,15 @@ public class SessionView extends View
 		cursorHotX = hotX;
 		cursorHotY = hotY;
 		applyScaledCursor();
+		
+		cursorBitmap = Bitmap.createBitmap(cursorPixels, cursorWidth, cursorHeight, Bitmap.Config.ARGB_8888);
+		invalidate();
+	}
+
+	public void updateCursorPosition(float x, float y) {
+		this.cursorX = x;
+		this.cursorY = y;
+		invalidate();
 	}
 
 	private void applyScaledCursor()
@@ -425,9 +469,12 @@ public class SessionView extends View
 
 	public void setDefaultCursor()
 	{
-		setPointerIcon(PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_ARROW));
+		cursorBitmap = null;
+		invalidate();
+		if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+			this.setPointerIcon(PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_DEFAULT));
+		}
 	}
-
 	private class SessionGestureListener extends GestureDetector.SimpleOnGestureListener
 	{
 		boolean longPressInProgress = false;

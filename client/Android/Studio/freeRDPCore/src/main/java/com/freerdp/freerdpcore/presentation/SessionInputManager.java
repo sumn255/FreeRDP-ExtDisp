@@ -76,6 +76,10 @@ public class SessionInputManager
 	private int screenWidth;
 	private int screenHeight;
 	private int discardedMoveEvents = 0;
+	
+	// Trackpad state
+	private float virtualX = 0;
+	private float virtualY = 0;
 
 	// keyboard visibility flags
 	private boolean sysKeyboardVisible = false;
@@ -127,6 +131,11 @@ public class SessionInputManager
 	public void setBitmap(Bitmap bitmap)
 	{
 		this.bitmap = bitmap;
+		if (bitmap != null) {
+			virtualX = bitmap.getWidth() / 2f;
+			virtualY = bitmap.getHeight() / 2f;
+			sessionView.updateCursorPosition(virtualX, virtualY);
+		}
 	}
 
 	// Returns a listener that can be wired into a ScaleGestureDetector for pinch-to-zoom.
@@ -140,6 +149,11 @@ public class SessionInputManager
 	{
 		this.screenWidth = width;
 		this.screenHeight = height;
+		if (bitmap == null && width > 0 && height > 0) {
+			virtualX = width / 2f;
+			virtualY = height / 2f;
+			sessionView.updateCursorPosition(virtualX, virtualY);
+		}
 	}
 
 	// Called from onConfigurationChanged when keyboard resources need to be reloaded
@@ -511,6 +525,50 @@ public class SessionInputManager
 	{
 		sessionView.setZoom(1.0f);
 		scrollView.scrollTo(0, 0);
+	}
+
+	// ****************************************************************************
+	// Trackpad Mode (Relative motion)
+	// ****************************************************************************
+
+	@Override public void onTrackpadMove(float dx, float dy)
+	{
+		if (instance == 0) return;
+		virtualX += dx;
+		virtualY += dy;
+		
+		if (bitmap != null) {
+			virtualX = Math.max(0, Math.min(virtualX, bitmap.getWidth() - 1));
+			virtualY = Math.max(0, Math.min(virtualY, bitmap.getHeight() - 1));
+		}
+		
+		sessionView.updateCursorPosition(virtualX, virtualY);
+		sendDelayedMoveEvent((int)virtualX, (int)virtualY);
+	}
+
+	@Override public void onTrackpadLeftClick(boolean down)
+	{
+		if (instance == 0) return;
+		if (!down) cancelDelayedMoveEvent();
+		LibFreeRDP.sendCursorEvent(instance, (int)virtualX, (int)virtualY, Mouse.getLeftButtonEvent(context, down));
+	}
+
+	@Override public void onTrackpadRightClick(boolean down)
+	{
+		if (instance == 0) return;
+		if (!down) cancelDelayedMoveEvent();
+		LibFreeRDP.sendCursorEvent(instance, (int)virtualX, (int)virtualY, Mouse.getRightButtonEvent(context, down));
+	}
+
+	@Override public void onTrackpadScroll(float dx, float dy)
+	{
+		if (instance == 0) return;
+		// Send scroll events based on delta
+		if (dy > 0) {
+			LibFreeRDP.sendCursorEvent(instance, (int)virtualX, (int)virtualY, Mouse.getScrollEvent(context, true));
+		} else if (dy < 0) {
+			LibFreeRDP.sendCursorEvent(instance, (int)virtualX, (int)virtualY, Mouse.getScrollEvent(context, false));
+		}
 	}
 
 	// ****************************************************************************

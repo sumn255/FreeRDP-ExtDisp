@@ -60,10 +60,9 @@ class ExternalDisplayManager
 	{
 		Intent intent = new Intent(activity, SessionActivity.class);
 		intent.putExtra(SessionActivity.PARAM_CONNECTION_REFERENCE, refStr);
+		intent.putExtra("EXTRA_EXTERNAL_DISPLAY_ID", displayId);
 		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-		ActivityOptions opts = ActivityOptions.makeBasic();
-		opts.setLaunchDisplayId(displayId);
-		activity.startActivity(intent, opts.toBundle());
+		activity.startActivity(intent);
 	}
 
 	private Display[] getSecondaryDisplays()

@@ -61,6 +61,17 @@ public class TouchPointerView extends FrameLayout
 
 	private int cursorTint;
 
+	private boolean isTrackpadMode = true; // Use relative trackpad mode
+
+	private android.view.GestureDetector gestureDetector;
+	private android.view.ScaleGestureDetector scaleGestureDetector;
+	
+	private float lastTouchX;
+	private float lastTouchY;
+	private int activePointerId = MotionEvent.INVALID_POINTER_ID;
+	private boolean isDragging = false;
+	private boolean isTwoFingerScrolling = false;
+	
 	private final Handler uiHandler = new Handler(Looper.getMainLooper());
 	private final Runnable longPress = () ->
 	{
@@ -107,11 +118,10 @@ public class TouchPointerView extends FrameLayout
 				listener.onTouchPointerClose();
 		});
 		findViewById(R.id.tp_rclick).setOnClickListener(v -> {
-			int[] h = hotspot();
 			if (listener != null)
 			{
-				listener.onTouchPointerRightClick(h[0], h[1], true);
-				listener.onTouchPointerRightClick(h[0], h[1], false);
+				listener.onTrackpadRightClick(true);
+				listener.onTrackpadRightClick(false);
 			}
 		});
 		findViewById(R.id.tp_reset).setOnClickListener(v -> {
@@ -126,6 +136,105 @@ public class TouchPointerView extends FrameLayout
 			if (listener != null)
 				listener.onTouchPointerToggleExtKeyboard();
 		});
+
+		// Hide cluster in trackpad mode
+		cluster.setVisibility(View.GONE);
+
+		setupTrackpadGestures(context);
+	}
+
+	private void setupTrackpadGestures(Context context) {
+		gestureDetector = new android.view.GestureDetector(context, new android.view.GestureDetector.SimpleOnGestureListener() {
+			@Override
+			public boolean onSingleTapUp(MotionEvent e) {
+				if (listener != null) {
+					listener.onTrackpadLeftClick(true);
+					listener.onTrackpadLeftClick(false);
+				}
+				return true;
+			}
+
+			@Override
+			public void onLongPress(MotionEvent e) {
+				isDragging = true;
+				if (listener != null) {
+					listener.onTrackpadLeftClick(true);
+				}
+			}
+		});
+	}
+
+	@Override
+	public boolean onTouchEvent(MotionEvent event) {
+		if (gestureDetector.onTouchEvent(event)) {
+			return true;
+		}
+
+		int action = event.getActionMasked();
+
+		switch (action) {
+			case MotionEvent.ACTION_DOWN:
+				activePointerId = event.getPointerId(0);
+				lastTouchX = event.getX();
+				lastTouchY = event.getY();
+				isDragging = false;
+				isTwoFingerScrolling = false;
+				break;
+
+			case MotionEvent.ACTION_POINTER_DOWN:
+				if (event.getPointerCount() == 2) {
+					isTwoFingerScrolling = true;
+					lastTouchY = event.getY(0); // Track primarily Y for scrolling
+					if (listener != null) {
+						listener.onTrackpadRightClick(true);
+						listener.onTrackpadRightClick(false);
+					}
+				}
+				break;
+
+			case MotionEvent.ACTION_MOVE:
+				if (isTwoFingerScrolling && event.getPointerCount() == 2) {
+					float currentY = event.getY(0);
+					float dy = currentY - lastTouchY;
+					if (Math.abs(dy) > SCROLL_DELTA) {
+						if (listener != null) {
+							listener.onTrackpadScroll(0, dy);
+						}
+						lastTouchY = currentY;
+					}
+				} else {
+					int pointerIndex = event.findPointerIndex(activePointerId);
+					if (pointerIndex != -1) {
+						float currentX = event.getX(pointerIndex);
+						float currentY = event.getY(pointerIndex);
+
+						float dx = currentX - lastTouchX;
+						float dy = currentY - lastTouchY;
+
+						// Apply some acceleration/sensitivity adjustment here if desired
+						float sensitivity = 1.5f;
+
+						if (listener != null && (Math.abs(dx) > 0 || Math.abs(dy) > 0)) {
+							listener.onTrackpadMove(dx * sensitivity, dy * sensitivity);
+						}
+
+						lastTouchX = currentX;
+						lastTouchY = currentY;
+					}
+				}
+				break;
+
+			case MotionEvent.ACTION_UP:
+			case MotionEvent.ACTION_CANCEL:
+				activePointerId = MotionEvent.INVALID_POINTER_ID;
+				if (isDragging && listener != null) {
+					listener.onTrackpadLeftClick(false);
+					isDragging = false;
+				}
+				isTwoFingerScrolling = false;
+				break;
+		}
+		return true;
 	}
 
 	public void setTouchPointerListener(TouchPointerListener listener)
@@ -375,5 +484,13 @@ public class TouchPointerView extends FrameLayout
 		void onTouchPointerToggleExtKeyboard();
 
 		void onTouchPointerResetScrollZoom();
+
+		void onTrackpadMove(float dx, float dy);
+
+		void onTrackpadLeftClick(boolean down);
+
+		void onTrackpadRightClick(boolean down);
+
+		void onTrackpadScroll(float dx, float dy);
 	}
 }

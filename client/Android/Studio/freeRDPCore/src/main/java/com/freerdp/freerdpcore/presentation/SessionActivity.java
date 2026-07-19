@@ -44,7 +44,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
-import android.view.ViewTreeObserver.OnGlobalLayoutListener;
+
 import android.view.RoundedCorner;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -155,47 +155,27 @@ public class SessionActivity extends AppCompatActivity
 
 		WindowInsetsControllerCompat controller =
 		    WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+
 		controller.setAppearanceLightStatusBars(false);
 		controller.setAppearanceLightNavigationBars(false);
+
+		int toHide = (hideStatusBar ? WindowInsetsCompat.Type.statusBars() : 0) |
+		             (hideNavBar ? WindowInsetsCompat.Type.navigationBars() : 0);
+
+		if (toHide != 0)
+		{
+			controller.hide(toHide);
+			controller.setSystemBarsBehavior(
+			    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+		}
+		else
+		{
+			controller.show(WindowInsetsCompat.Type.systemBars());
+		}
 
 		getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
 		getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
 		getWindow().setNavigationBarContrastEnforced(false);
-
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-		{
-			int toHide = 0;
-			if (hideStatusBar)
-				toHide |= WindowInsetsCompat.Type.statusBars();
-			if (hideNavBar)
-				toHide |= WindowInsetsCompat.Type.navigationBars();
-
-			if (toHide != 0)
-			{
-				controller.hide(toHide);
-				controller.setSystemBarsBehavior(
-				    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-			}
-			else
-			{
-				controller.show(WindowInsetsCompat.Type.systemBars());
-			}
-		}
-		else
-		{
-			// API 29: layout flags must be set explicitly to keep drawing behind system bars.
-			int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
-			            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
-			if (hideStatusBar)
-				flags |= View.SYSTEM_UI_FLAG_FULLSCREEN;
-			if (hideNavBar)
-				flags |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
-			if ((flags & (View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION)) !=
-			    0)
-				flags |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-
-			getWindow().getDecorView().setSystemUiVisibility(flags);
-		}
 
 		WindowManager.LayoutParams lp = getWindow().getAttributes();
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
@@ -226,30 +206,68 @@ public class SessionActivity extends AppCompatActivity
 		// but this is the only way ...
 		final View activityRootView = findViewById(R.id.session_root_view);
 		activityRootView.setFitsSystemWindows(false);
-		ViewCompat.setOnApplyWindowInsetsListener(activityRootView,
-		                                          (v, insets) -> onWindowInsetsChanged(v, insets));
-		activityRootView.getViewTreeObserver().addOnGlobalLayoutListener(
-		    new OnGlobalLayoutListener() {
-			    @Override public void onGlobalLayout()
-			    {
-				    screen_width = scrollView.getWidth() - scrollView.getPaddingLeft() -
-				                   scrollView.getPaddingRight();
-				    screen_height = scrollView.getHeight() - scrollView.getPaddingTop() -
-				                    scrollView.getPaddingBottom();
+		ViewCompat.setOnApplyWindowInsetsListener(activityRootView, this::onWindowInsetsChanged);
+		activityRootView.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+			int targetDisplayId = getIntent().getIntExtra("EXTRA_EXTERNAL_DISPLAY_ID",
+			                                              android.view.Display.DEFAULT_DISPLAY);
+			if (targetDisplayId != android.view.Display.DEFAULT_DISPLAY)
+			{
+				android.hardware.display.DisplayManager dm =
+				    (android.hardware.display.DisplayManager)getSystemService(
+					Context.DISPLAY_SERVICE);
+				android.view.Display targetDisplay = dm.getDisplay(targetDisplayId);
+				if (targetDisplay != null)
+				{
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+						android.view.Display.Mode mode = targetDisplay.getMode();
+						screen_width = mode.getPhysicalWidth();
+						screen_height = mode.getPhysicalHeight();
+					} else {
+						android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+						targetDisplay.getRealMetrics(metrics);
+						screen_width = metrics.widthPixels;
+						screen_height = metrics.heightPixels;
+					}
+				}
+				else
+				{
+					screen_width = scrollView.getWidth() - scrollView.getPaddingLeft() -
+					               scrollView.getPaddingRight();
+					screen_height = scrollView.getHeight() - scrollView.getPaddingTop() -
+					                scrollView.getPaddingBottom();
+				}
+			}
+			else
+			{
+				screen_width = scrollView.getWidth() - scrollView.getPaddingLeft() -
+				               scrollView.getPaddingRight();
+				screen_height = scrollView.getHeight() - scrollView.getPaddingTop() -
+				                scrollView.getPaddingBottom();
+			}
 
-				    // start session
-				    if (!sessionRunning && getIntent() != null)
-				    {
-					    processIntent(getIntent());
-					    sessionRunning = true;
-				    }
-			    }
-		    });
+			// start session
+			if (!sessionRunning && getIntent() != null)
+			{
+				processIntent(getIntent());
+				sessionRunning = true;
+			}
+		});
 
 		sessionView = findViewById(R.id.sessionView);
 		sessionView.requestFocus();
 
 		touchPointerView = findViewById(R.id.touchPointerView);
+		
+		int targetDisplayId = getIntent().getIntExtra("EXTRA_EXTERNAL_DISPLAY_ID", android.view.Display.DEFAULT_DISPLAY);
+		if (targetDisplayId != android.view.Display.DEFAULT_DISPLAY) {
+			android.hardware.display.DisplayManager dm = (android.hardware.display.DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+			android.view.Display targetDisplay = dm.getDisplay(targetDisplayId);
+			if (targetDisplay != null) {
+				RdpPresentation presentation = new RdpPresentation(this, targetDisplay, sessionView);
+				presentation.show();
+				touchPointerView.setVisibility(View.VISIBLE);
+			}
+		}
 
 		floatingToolbar = new FloatingToolbar(this, new FloatingToolbar.Listener() {
 			@Override public void onToggleTouchPointer()
@@ -269,7 +287,9 @@ public class SessionActivity extends AppCompatActivity
 			}
 		});
 
+		@SuppressWarnings("deprecation")
 		KeyboardView keyboardView = findViewById(R.id.extended_keyboard);
+		@SuppressWarnings("deprecation")
 		KeyboardView modifiersKeyboardView = findViewById(R.id.extended_keyboard_header);
 
 		scrollView = findViewById(R.id.sessionScrollView);
@@ -278,12 +298,7 @@ public class SessionActivity extends AppCompatActivity
 		sessionViewModel = new ViewModelProvider(this).get(SessionViewModel.class);
 		sessionViewModel.getState().observe(this, this::onConnectionStateChanged);
 
-		dialogs = new SessionDialogs(this, new SessionDialogs.OnUserCancelListener() {
-			@Override public void onUserCancel()
-			{
-				connectCancelledByUser = true;
-			}
-		});
+		dialogs = new SessionDialogs(this, () -> connectCancelledByUser = true);
 
 		// Wire up the input manager (instance is attached later in bindSession()).
 		inputManager = new SessionInputManager(this, scrollView, sessionView, touchPointerView,
@@ -379,7 +394,7 @@ public class SessionActivity extends AppCompatActivity
 		session = null;
 	}
 
-	@Override public void onConfigurationChanged(Configuration newConfig)
+	@Override public void onConfigurationChanged(@NonNull Configuration newConfig)
 	{
 		super.onConfigurationChanged(newConfig);
 
@@ -472,23 +487,23 @@ public class SessionActivity extends AppCompatActivity
 			// freerdp://user@ip:port/connect?sound=&rfx=&p=password&clipboard=%2b&themes=-
 			connect(openUri);
 		}
-		else if (bundle.containsKey(PARAM_INSTANCE))
+		else if (bundle != null && bundle.containsKey(PARAM_INSTANCE))
 		{
 			int inst = bundle.getInt(PARAM_INSTANCE);
 			session = GlobalApp.getSession(inst);
 			bitmap = session.getSurface().getBitmap();
 			bindSession();
 		}
-		else if (bundle.containsKey(PARAM_CONNECTION_REFERENCE))
+		else if (bundle != null && bundle.containsKey(PARAM_CONNECTION_REFERENCE))
 		{
 			String refStr = bundle.getString(PARAM_CONNECTION_REFERENCE);
-			if (ConnectionReference.isHostnameReference(refStr))
+			if (refStr != null && ConnectionReference.isHostnameReference(refStr))
 			{
 				BookmarkBase bookmark = new BookmarkBase();
 				bookmark.setHostname(ConnectionReference.getHostname(refStr));
 				connect(bookmark);
 			}
-			else if (ConnectionReference.isBookmarkReference(refStr))
+			else if (refStr != null && ConnectionReference.isBookmarkReference(refStr))
 			{
 				sessionViewModel.loadBookmarkById(ConnectionReference.getBookmarkId(refStr),
 				                                  bookmark -> {
@@ -517,15 +532,19 @@ public class SessionActivity extends AppCompatActivity
 		BookmarkBase.ScreenSettings screenSettings =
 		    session.getBookmark().getActiveScreenSettings();
 		Log.v(TAG, "Screen Resolution: " + screenSettings.getResolutionString());
-		if (screenSettings.isAutomatic())
+		
+		int targetDisplayId = getIntent().getIntExtra("EXTRA_EXTERNAL_DISPLAY_ID",
+		                                              android.view.Display.DEFAULT_DISPLAY);
+		if (targetDisplayId != android.view.Display.DEFAULT_DISPLAY)
 		{
-			// Instead of enforcing obsolete ratios based on screen categories,
-			// directly map to actual device metrics without arbitrary multi-scaling.
+			// Force external display resolution
 			screenSettings.setHeight(screen_height);
 			screenSettings.setWidth(screen_width);
 		}
-		if (screenSettings.isFitScreen())
+		else if (screenSettings.isAutomatic() || screenSettings.isFitScreen())
 		{
+			// Instead of enforcing obsolete ratios based on screen categories,
+			// directly map to actual device metrics without arbitrary multi-scaling.
 			screenSettings.setHeight(screen_height);
 			screenSettings.setWidth(screen_width);
 		}
@@ -960,8 +979,8 @@ public class SessionActivity extends AppCompatActivity
 		Bundle bundle = getIntent().getExtras();
 		if (bundle != null && bundle.containsKey(PARAM_CONNECTION_REFERENCE))
 		{
-			if (ConnectionReference.isHostnameReference(
-			        bundle.getString(PARAM_CONNECTION_REFERENCE)))
+			String refStr = bundle.getString(PARAM_CONNECTION_REFERENCE);
+			if (refStr != null && ConnectionReference.isHostnameReference(refStr))
 			{
 				assert session.getBookmark().getType() == BookmarkBase.TYPE_MANUAL;
 				sessionViewModel.recordQuickConnectHistory(session.getBookmark().getHostname());
