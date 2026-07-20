@@ -33,8 +33,8 @@ public class RdpPresentation extends Presentation {
         }
 
         FrameLayout.LayoutParams layoutParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, 
-                ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.MATCH_PARENT, 
+                ViewGroup.LayoutParams.MATCH_PARENT);
         layoutParams.gravity = android.view.Gravity.CENTER;
         
         container.addView(sessionView, layoutParams);

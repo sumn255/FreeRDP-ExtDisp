@@ -260,9 +260,17 @@ public class SessionView extends View
 
 	@Override public void onMeasure(int widthMeasureSpec, int heightMeasureSpec)
 	{
-		Log.v(TAG, width + "x" + height);
-		this.setMeasuredDimension((int)(width * scaleFactor) + touchPointerPaddingWidth,
-		                          (int)(height * scaleFactor) + touchPointerPaddingHeight);
+		int desiredWidth = (int)(width * scaleFactor) + touchPointerPaddingWidth;
+		int desiredHeight = (int)(height * scaleFactor) + touchPointerPaddingHeight;
+		
+		int measuredWidth = resolveSize(desiredWidth, widthMeasureSpec);
+		int measuredHeight = resolveSize(desiredHeight, heightMeasureSpec);
+		
+		Log.v(TAG, "onMeasure: desired=" + desiredWidth + "x" + desiredHeight + 
+		           " spec=" + MeasureSpec.toString(widthMeasureSpec) + "x" + MeasureSpec.toString(heightMeasureSpec) +
+		           " result=" + measuredWidth + "x" + measuredHeight);
+		           
+		setMeasuredDimension(measuredWidth, measuredHeight);
 	}
 
 	@Override public void onDraw(@NonNull Canvas canvas)

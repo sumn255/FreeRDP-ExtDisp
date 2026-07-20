@@ -212,29 +212,33 @@ public class SessionActivity extends AppCompatActivity
 			                                              android.view.Display.DEFAULT_DISPLAY);
 			if (targetDisplayId != android.view.Display.DEFAULT_DISPLAY)
 			{
-				android.hardware.display.DisplayManager dm =
-				    (android.hardware.display.DisplayManager)getSystemService(
-					Context.DISPLAY_SERVICE);
-				android.view.Display targetDisplay = dm.getDisplay(targetDisplayId);
-				if (targetDisplay != null)
-				{
-					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-						android.view.Display.Mode mode = targetDisplay.getMode();
-						screen_width = mode.getPhysicalWidth();
-						screen_height = mode.getPhysicalHeight();
-					} else {
-						android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
-						targetDisplay.getRealMetrics(metrics);
-						screen_width = metrics.widthPixels;
-						screen_height = metrics.heightPixels;
+				// If we have an external display, only update if dimensions are not yet set
+				if (screen_width == 0 || screen_height == 0) {
+					android.hardware.display.DisplayManager dm =
+						(android.hardware.display.DisplayManager)getSystemService(
+						Context.DISPLAY_SERVICE);
+					android.view.Display targetDisplay = dm.getDisplay(targetDisplayId);
+					if (targetDisplay != null)
+					{
+						if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+							android.view.Display.Mode mode = targetDisplay.getMode();
+							screen_width = mode.getPhysicalWidth();
+							screen_height = mode.getPhysicalHeight();
+						} else {
+							android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+							targetDisplay.getRealMetrics(metrics);
+							screen_width = metrics.widthPixels;
+							screen_height = metrics.heightPixels;
+						}
 					}
 				}
-				else
-				{
+				
+				// Fallback to scrollView only if still 0
+				if (screen_width == 0 || screen_height == 0) {
 					screen_width = scrollView.getWidth() - scrollView.getPaddingLeft() -
-					               scrollView.getPaddingRight();
+								   scrollView.getPaddingRight();
 					screen_height = scrollView.getHeight() - scrollView.getPaddingTop() -
-					                scrollView.getPaddingBottom();
+									scrollView.getPaddingBottom();
 				}
 			}
 			else
@@ -246,7 +250,7 @@ public class SessionActivity extends AppCompatActivity
 			}
 
 			// start session
-			if (!sessionRunning && getIntent() != null)
+			if (!sessionRunning && getIntent() != null && screen_width > 0 && screen_height > 0)
 			{
 				processIntent(getIntent());
 				sessionRunning = true;
