@@ -42,7 +42,7 @@ DWORD TlsAlloc(void)
 		return TLS_OUT_OF_INDEXES;
 	if (key > UINT32_MAX)
 		return TLS_OUT_OF_INDEXES;
-	return WINPR_ASSERTING_INT_CAST(DWORD, key);
+	return (DWORD)key;
 }
 
 LPVOID TlsGetValue(DWORD dwTlsIndex)
