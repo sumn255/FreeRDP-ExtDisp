@@ -28,6 +28,10 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 
+import android.text.InputType;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import androidx.core.content.ContextCompat;
 import androidx.core.widget.ImageViewCompat;
 
@@ -104,6 +108,8 @@ public class TouchPointerView extends FrameLayout
 		touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 		cursorTint = ContextCompat.getColor(context, R.color.tp_icon);
 		setClipChildren(false);
+		setFocusable(true);
+		setFocusableInTouchMode(true);
 
 		LayoutInflater.from(context).inflate(R.layout.touch_pointer, this, true);
 		cluster = findViewById(R.id.tp_cluster);
@@ -492,5 +498,21 @@ public class TouchPointerView extends FrameLayout
 		void onTrackpadRightClick(boolean down);
 
 		void onTrackpadScroll(float dx, float dy);
+	}
+
+	@Override
+	public boolean onCheckIsTextEditor()
+	{
+		return true;
+	}
+
+	@Override
+	public InputConnection onCreateInputConnection(EditorInfo outAttrs)
+	{
+		outAttrs.actionLabel = null;
+		outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+		outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI |
+		                      EditorInfo.IME_FLAG_NO_FULLSCREEN;
+		return new BaseInputConnection(this, false);
 	}
 }

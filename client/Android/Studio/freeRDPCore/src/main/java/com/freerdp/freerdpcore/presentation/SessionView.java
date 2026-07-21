@@ -613,10 +613,15 @@ public class SessionView extends View
 		}
 	}
 
+	@Override public boolean onCheckIsTextEditor()
+	{
+		return true;
+	}
+
 	@Override public InputConnection onCreateInputConnection(EditorInfo outAttrs)
 	{
 		outAttrs.actionLabel = null;
-		outAttrs.inputType = InputType.TYPE_NULL;
+		outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
 		outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI |
 		                      EditorInfo.IME_FLAG_NO_FULLSCREEN;
 		return new BaseInputConnection(this, false);

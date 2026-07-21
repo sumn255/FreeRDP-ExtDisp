@@ -227,19 +227,49 @@ public class SessionInputManager
 		extKeyboardVisible = showExtendedKeyboard;
 	}
 
+	private View getInputTargetView()
+	{
+		if (sessionView != null && sessionView.getDisplay() != null &&
+		    sessionView.getDisplay().getDisplayId() == android.view.Display.DEFAULT_DISPLAY)
+		{
+			return sessionView;
+		}
+		return touchPointerView != null ? touchPointerView : sessionView;
+	}
+
 	private void setSoftInputState(boolean state)
 	{
 		InputMethodManager mgr =
 		    (InputMethodManager)context.getSystemService(Context.INPUT_METHOD_SERVICE);
 
+		if (mgr == null)
+			return;
+
+		View targetView = getInputTargetView();
+
 		if (state)
 		{
-			sessionView.requestFocus();
-			mgr.showSoftInput(sessionView, InputMethodManager.SHOW_IMPLICIT);
+			if (targetView != null)
+			{
+				targetView.setFocusable(true);
+				targetView.setFocusableInTouchMode(true);
+				targetView.requestFocus();
+				if (!mgr.showSoftInput(targetView, InputMethodManager.SHOW_IMPLICIT))
+				{
+					mgr.showSoftInput(targetView, 0);
+				}
+			}
 		}
 		else
 		{
-			mgr.hideSoftInputFromWindow(sessionView.getWindowToken(), 0);
+			if (targetView != null && targetView.getWindowToken() != null)
+			{
+				mgr.hideSoftInputFromWindow(targetView.getWindowToken(), 0);
+			}
+			if (sessionView != null && sessionView.getWindowToken() != null)
+			{
+				mgr.hideSoftInputFromWindow(sessionView.getWindowToken(), 0);
+			}
 		}
 	}
 
